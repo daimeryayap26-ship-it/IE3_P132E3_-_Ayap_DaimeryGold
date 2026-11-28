@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using IE3_P1.Data;
+using IE3_P1.Repositories;
 using Microsoft.Extensions.FileProviders;
-
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,18 +11,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<SqliteDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-//builder.Services.AddScoped<IStudentRepository, StudentRepository>();
+builder.Services.AddScoped<IStudentsRepository, StudentsRepository>();
 
 // Allow hard-wired pages (http://localhost:8000) to call the API regardless of origin.
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen();
-
-
 
 var app = builder.Build();
 
@@ -33,8 +39,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // Serve hard-wired static pages. app.UseStaticFiles() BEFORE app.UseHttpsRedirection() / app.MapControllers().
-app.UseDefaultFiles();                                  // app/wwwroot -> index.* etc.
-app.UseStaticFiles();                                   // serves app/wwwroot if present
+app.UseDefaultFiles();
+app.UseStaticFiles();
 var repoRootWwwroot = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "wwwroot"));
 if (Directory.Exists(repoRootWwwroot))
 {
@@ -46,13 +52,13 @@ if (Directory.Exists(repoRootWwwroot))
     });
     app.UseStaticFiles(new StaticFileOptions
     {
-        FileProvider = new PhysicalFileProvider(repoRootWwwroot)   // repo-root wwwroot (this project keeps pages there)
+        FileProvider = new PhysicalFileProvider(repoRootWwwroot) // repo-root wwwroot (this project keeps pages there)
     });
 }
 
 app.UseHttpsRedirection();
 
-app.UseCors();                                          // hard-wired localhost:8000 pages can call API
+app.UseCors(); // hard-wired localhost:8000 pages can call API
 
 app.UseAuthorization();
 
